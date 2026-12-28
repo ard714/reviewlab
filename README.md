@@ -41,7 +41,18 @@ No payment data, API key or paid service is used.
 - **Missing data:** when the seller was not recorded, the unverified arms still gave a count in all five cases. With the verifier, one brief said what was missing and the other four were withheld.
 - **Cost:** the model runs locally, so cost is given in time and tokens.
 
-A second model, `gemma3:4b`, is being run on the same locked cases. Its results are not in yet.
+**A second model shows the same pattern, with weaker results.** `gemma3:4b` ran on the same locked cases.
+
+| Measure | History | + Device evidence | + Verifier |
+|---|---:|---:|---:|
+| Fully correct briefs | 1/30 | 4/30 | 5/30 |
+| Briefs shown to the reviewer | 30/30 | 30/30 | 5/30 |
+| Shown with a false fact or wrong-date policy | 26/30 | 24/30 | 0/5 |
+| Required facts right with valid evidence | 10/40 | 12/40 | 7/40 |
+| Unneeded abstentions | 3/25 | 0/25 | 20/25 |
+| Seconds per brief shown | 24 | 27 | 310 |
+
+With both models, checking the claims removed far more false statements than adding evidence did.
 
 ## How a brief is made
 
@@ -87,11 +98,11 @@ The briefs need [Ollama](https://ollama.com) running locally.
 ```sh
 ollama pull qwen3:4b
 python agent.py household-b1                      # one case with its full trace
-python ablation.py report results/qwen3-4b-heldout.jsonl
+python ablation.py report results/qwen3-4b-heldout.jsonl results/gemma3-4b-heldout.jsonl
 python ablation.py run --model qwen3:4b --split dev
 ```
 
-A run saves after every case and continues where it stopped. The saved held-out file is complete, so move it away first if you want to rerun that split. The saved run used Ollama 0.34.2 on a laptop with a 4 GB NVIDIA T550 and took about 25 minutes.
+A run saves after every case and continues where it stopped. The saved held-out files are complete, so move one away first if you want to rerun it. The saved runs used Ollama 0.34.2 on a laptop with a 4 GB NVIDIA T550. They took about 25 minutes for `qwen3:4b` and 40 minutes for `gemma3:4b`.
 
 | File | Purpose |
 |---|---|
@@ -118,12 +129,17 @@ Each answer is written as a short code in `benchmark.py`. A test checks it again
 ## Limits
 
 - **All data is synthetic.** Nothing here shows how either part would perform on a real payment network.
-- **The sample is small.** There are 30 held-out cases from six templates, each run once at temperature 0. Cases that share a template are not independent, so there are no significance tests, and a gap of one or two briefs means little.
+- **The sample is small.** There are 30 held-out cases from six templates, each run once per model. Cases that share a template are not independent, so there are no significance tests, and a gap of one or two briefs means little.
+- **Runs are not exactly repeatable.** Even at temperature 0 with a fixed seed, one of five reruns gave a different brief from the saved one.
 - **No person has hand-checked all 60 cases yet.** Their answers agree with a second derivation in code, which is not the same thing.
 - **The verifier does not understand prose.** It checks numbers, IDs, policy dates and words such as "approved". During development, a summary said a buyer had one prior payment to a seller and then called this one "the first payment" to that seller. It passed.
-- **The model is small and ran without its reasoning mode.** Larger models may count better.
+- **Both models are small, and `qwen3` ran without its reasoning mode.** Larger models may count better.
 - **The two parts are not connected.** The tools use the pilot's database schema, but the briefs were tested on benchmark cases, not on the ranked queue.
 
-Two changes were made after seeing results. On development cases the model often skipped `payment_history` in the history arm, so Python now runs the payment tools in every arm. This was fixed before any held-out run. After the held-out run, the scorer gained the "with valid evidence" row, because some counts were right by coincidence. That did not change which briefs counted as fully correct.
+Three changes were made after seeing results:
+
+1. On development cases `qwen3` often skipped `payment_history` in the history arm, so Python now runs the payment tools in every arm. This was fixed before any held-out run.
+2. After the first held-out run, the scorer gained the "with valid evidence" row, because some counts were right by coincidence. No `qwen3` brief changed between correct and incorrect.
+3. After the second held-out run, the parser was fixed to accept a policy cited with its title, such as "SD-1 Shared device review". It had counted those as wrong-date policies. Replaying every saved reply through the fixed code left all 30 `qwen3` cases and 19 `gemma3` cases identical. The other 11 `gemma3` cases were run again.
 
 The original design is in [`Payment_Review_Lab.pdf`](Payment_Review_Lab.pdf).
