@@ -34,7 +34,7 @@ def _deny_outcomes(action, table, *_):
 
 
 class CaseTools:
-    """The model picks tools and writes a policy query. It cannot name a case, a buyer or a time."""
+    """The model supplies only a policy query. It cannot name a case, a buyer or a time."""
 
     def __init__(self, db, payment, graph=True):
         db.execute("PRAGMA query_only=ON")
@@ -78,5 +78,7 @@ class CaseTools:
         for i in ids:
             buyer, seller, device, cents = self.db.execute(
                 "SELECT buyer,seller,device,cents FROM pay WHERE id=?", (i,)).fetchone()
-            rows.append(f"T{i},{tag('B', buyer)},{tag('S', seller)},{tag('D', device)},{cents / 100:.2f}")
-        return "\n".join(["payment,buyer,seller,device,amount", *rows]) if rows else "No payments."
+            same = "unknown" if self.seller is None else "yes" if seller == self.seller else "no"
+            rows.append(",".join([f"T{i}", tag("B", buyer), tag("S", seller), same, tag("D", device),
+                                  f"{cents / 100:.2f}"]))
+        return "\n".join(["payment,buyer,seller,same_seller,device,amount", *rows]) if rows else "No payments."

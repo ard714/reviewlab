@@ -48,14 +48,12 @@ def as_text(brief):
 
 
 def script(*texts, finished=True):
-    """A stand-in model that calls every tool and then sends the given replies in order."""
+    """A stand-in model that searches the policies and then sends the given replies in order."""
     replies = iter(texts)
 
     def chat(messages, schema, max_tokens):
-        if "calls" in schema["properties"]:
-            menu = schema["properties"]["calls"]["items"]["properties"]["tool"]["enum"]
-            text = json.dumps(dict(calls=[dict(tool=t, query="shared device buyers") for t in menu]))
-            return Reply(text, 10, 5, 1.0, True)
+        if "query" in schema["properties"]:
+            return Reply('{"query": "shared device buyers"}', 10, 5, 1.0, True)
         return Reply(next(replies), 10, 5, 1.0, finished)
     return chat
 
@@ -90,6 +88,11 @@ class ToolTest(unittest.TestCase):
         for case_id, cut in [("coordinated-a5", False), ("coordinated-b1", True)]:  # 5 and 6 rows
             text = open_tools(CASES[case_id]).call("device_paths")
             self.assertEqual((text.count("\nT"), "More linked payments" in text), (5, cut))
+
+    def test_same_seller_column(self):
+        for case_id, expected in [("coordinated-a2", ["yes", "yes", "yes", "no"]), ("missing-b2", ["unknown"])]:
+            rows = open_tools(CASES[case_id]).call("device_paths").splitlines()[1:]
+            self.assertEqual([row.split(",")[3] for row in rows], expected)
 
     def test_history_arm_has_no_device_tool(self):
         tools = open_tools(CASES["coordinated-a1"], graph=False)
@@ -193,6 +196,15 @@ class CheckTest(unittest.TestCase):
 
 
 class AgentTest(unittest.TestCase):
+    def test_arms_differ_only_in_device_evidence(self):
+        for case in CASES.values():
+            history, graph = (draft(case, arm, script(as_text(answer(case)))) for arm in (False, True))
+            for run in (history, graph):
+                self.addCleanup(run.tools.db.close)
+            self.assertEqual(graph.tools.called - history.tools.called, {"device_paths"})
+            self.assertEqual(history.messages[:3], graph.messages[:3])
+            self.assertIn("payment_history", history.tools.called)
+
     def setUp(self):
         self.case = CASES["household-a1"]
         self.good = answer(self.case)
