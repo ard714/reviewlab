@@ -81,7 +81,10 @@ class Reply(NamedTuple):
 
 
 def ollama(model, messages, schema, max_tokens):
-    """One deterministic call. Transport errors propagate, so they never count as model mistakes."""
+    """One call at temperature 0, which still varies slightly between runs on a GPU.
+
+    Transport errors propagate, so they never count as model mistakes.
+    """
     body = dict(model=model, messages=messages, format=schema, stream=False, think=False,
                 options=dict(temperature=0, seed=1, num_ctx=CONTEXT, num_predict=max_tokens))
     request = urllib.request.Request(URL, json.dumps(body).encode(),
@@ -125,7 +128,9 @@ def parse_brief(text):
                                 for e in f["evidence_ids"]]) for f in brief["facts"]]
     if not {f["type"] for f in facts} | set(brief["missing"]) <= set(FACTS):
         raise ValueError("unknown fact type")
-    return dict(policy_ids=list(brief["policy_ids"]), facts=facts, missing=list(brief["missing"]),
+    # Models often cite "SD-1 Shared device review", as policy_search prints it.
+    policies = [re.sub(r"^([A-Z]{2}-\d+)\b.*", r"\1", p, flags=re.S) for p in brief["policy_ids"]]
+    return dict(policy_ids=policies, facts=facts, missing=list(brief["missing"]),
                 summary=str(brief["summary"]))
 
 

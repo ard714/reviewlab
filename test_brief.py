@@ -3,7 +3,7 @@ import json
 import sqlite3
 import unittest
 
-from agent import Reply, draft, render, verify
+from agent import Reply, draft, parse_brief, render, verify
 from benchmark import POLICIES, build_cases, in_effect, load
 from pilot import SCHEMA
 from tools import CaseTools
@@ -239,6 +239,13 @@ class AgentTest(unittest.TestCase):
         run = verify(self.draft(self.case, chat), chat)
         self.assertIn("does not match the number of different buyers", run.messages[-2]["content"])
         self.assertNotRegex(run.messages[-2]["content"].split("Read the tool")[0], r"\d")
+
+    def test_a_policy_cited_with_its_title_is_still_that_policy(self):
+        for cited in ("SD-1 Shared device review", "SD-1: Shared device review"):
+            text = as_text(dict(self.good, policy_ids=[cited]))
+            self.assertEqual(parse_brief(text)["policy_ids"], ["SD-1"])
+        self.assertEqual(parse_brief(as_text(dict(self.good, policy_ids=["the SD-1"])))["policy_ids"],
+                         ["the SD-1"])
 
     def test_unusable_replies_are_counted(self):
         for chat in (script("not json"), script("{}"), script(as_text(self.good), finished=False)):
