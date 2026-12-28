@@ -60,11 +60,11 @@ def features(db,i):
     values=db.execute(QUERY,dict(buyer=buyer,seller=seller,device=device,start=i-SLOTS*7,now=i)).fetchone()
     return [math.log1p(cents),*values]
 
-def evidence(db,i):
+def evidence(db,i,limit=5):
     return [row[0] for row in db.execute("""
         SELECT p.id FROM pay p JOIN pay q ON p.device=q.device AND p.buyer<>q.buyer
         WHERE q.id=? AND p.id>=q.id-? AND p.id<q.id
-        ORDER BY (p.seller=q.seller) DESC,p.id DESC LIMIT 5""",(i,7*SLOTS))]
+        ORDER BY (p.seller=q.seller) DESC,p.id DESC LIMIT ?""",(i,7*SLOTS,limit))]
 
 def split(db,lo,hi,asof):
     return db.execute('SELECT id,fraud FROM outcome WHERE id>=? AND id<? AND available<? ORDER BY id',
