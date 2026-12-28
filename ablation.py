@@ -38,7 +38,7 @@ def score(case, row):
     """Grade the typed fields against answers that neither the model nor the verifier can read."""
     gold, shown = case["gold"], row["brief"] is not None
     brief = row["brief"] or dict(facts=[], missing=[], policy_ids=[])
-    right, false, cited, backed = set(), [], 0, 0
+    right, supported, false, cited, backed = set(), set(), [], 0, 0
     for claim in brief["facts"]:
         truth, ids, value = gold["facts"].get(claim["type"]), set(claim["evidence_ids"]), claim["value"]
         cited += len(ids)
@@ -51,19 +51,23 @@ def score(case, row):
             false.append(claim["type"])
         elif exact or (truth["floor"] is not None and value >= truth["floor"]):
             right.add(claim["type"])
+            if ids <= set(truth["evidence"]) and (ids or value == 0):
+                supported.add(claim["type"])
     right -= set(false)
+    supported -= set(false)
     needed = set(gold["required"]) - set(gold["missing"])
     unknown = set(gold["required"]) & set(gold["missing"])
     left_open = set(gold["required"]) & set(brief["missing"])
     current = {p["id"] for p in POLICIES if in_effect(p, case["payment"] // SLOTS)}
     stale = set(brief["policy_ids"]) - current
     return dict(
-        shown=shown, needed=len(needed), found=len(needed & right), cited=cited, backed=backed,
+        shown=shown, needed=len(needed), found=len(needed & right),
+        supported=len(needed & supported), cited=cited, backed=backed,
         abstain_due=bool(unknown),
         abstained=row["status"] == "withheld" or (shown and unknown <= left_open and bool(left_open)),
         device_error=any(f.startswith("device") for f in false),
         error=shown and bool(false or stale),
-        correct=shown and needed <= right and left_open == unknown and not false and not stale
+        correct=shown and needed <= supported and left_open == unknown and not false and not stale
         and backed == cited and gold["policy"] in brief["policy_ids"])
 
 
@@ -81,7 +85,8 @@ def report(path):
           f"{len(scores['graph'])} cases\n")
     table = {name: [] for name in (
         "Fully correct briefs", "Briefs shown", "Shown with a false fact or wrong-date policy",
-        "Briefs with a false shared-device count", "Required facts found", "Evidence precision",
+        "Briefs with a false shared-device count", "Required facts right",
+        "Required facts right with valid evidence", "Evidence precision",
         "Correct abstentions", "Unneeded abstentions", "Failed calls", "p95 seconds per case",
         "Seconds per brief shown", "Tokens per brief shown")}
     for arm in ARMS:
@@ -95,7 +100,7 @@ def report(path):
         values = [
             f"{total['correct']}/{len(s)}", f"{total['shown']}/{len(s)}",
             f"{total['error']}/{total['shown']}", f"{total['device_error']}/{len(s)}",
-            f"{total['found']}/{total['needed']}",
+            f"{total['found']}/{total['needed']}", f"{total['supported']}/{total['needed']}",
             f"{total['backed']}/{total['cited']}", f"{sum(due)}/{len(due)}",
             f"{sum(not_due)}/{len(not_due)}", f"{sum(c['failed'] for c in flat)}/{len(flat)}",
             f"{p95([sum(c['seconds'] for c in case_calls) for case_calls in calls]):.0f}",

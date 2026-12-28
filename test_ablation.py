@@ -53,6 +53,14 @@ class ScoreTest(unittest.TestCase):
         s = score(case, row(brief))
         self.assertEqual((s["cited"] - s["backed"], s["correct"]), (1, False))
 
+    def test_a_lucky_guess_is_found_but_not_supported(self):
+        case = CASES["household-a1"]
+        for evidence in ([], [case["payment"]]):
+            brief = answer(case)
+            brief["facts"][0]["evidence_ids"] = evidence
+            s = score(case, row(brief))
+            self.assertEqual((s["found"], s["supported"], s["correct"]), (1, 0, False), evidence)
+
     def test_counting_an_unrecorded_field_is_an_error(self):
         case = CASES["missing-a1"]
         zero = dict(type="device_other_buyers", value=0, relation="exactly", evidence_ids=[])
