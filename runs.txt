@@ -1,0 +1,13 @@
+condition,seed,fraud,reviewed,baseline_hits,graph_hits
+linked,23,121,120,10,33
+linked,24,134,120,9,49
+linked,25,133,120,4,44
+linked,26,121,120,5,42
+linked,27,140,120,10,44
+# means linked 7.6 42.4
+no_link,23,121,120,10,10
+no_link,24,134,120,9,4
+no_link,25,133,120,4,7
+no_link,26,121,120,5,7
+no_link,27,140,120,10,12
+# means no_link 7.6 8
